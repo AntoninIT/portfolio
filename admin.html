@@ -105,22 +105,27 @@
             </div>
         </section>
 
-        <!-- ÉCRAN 3 : FORMULAIRE D'ÉDITION AVEC DRAG & DROP + ANNOTATIONS AU CLIC -->
+        <!-- ÉCRAN 3 : FORMULAIRE D'ÉDITION AVEC SAUVEGARDE BROUILLON AUTO -->
         <section id="editorSection" class="hidden glass-panel rounded-2xl p-6 sm:p-8 shadow-2xl">
-            <div class="flex items-center justify-between pb-4 mb-6 border-b border-white/10">
-                <h2 id="editorTitle" class="text-xl font-bold text-white">Nouveau Projet</h2>
-                <button onclick="closeEditor()" class="text-sm text-zinc-400 hover:text-white cursor-pointer">← Retour à la liste</button>
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b border-white/10">
+                <div class="flex items-center gap-3">
+                    <h2 id="editorTitle" class="text-xl font-bold text-white">Nouveau Projet</h2>
+                    <span id="draftBadge" class="hidden text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                        Brouillon sauvegardé localement
+                    </span>
+                </div>
+                <button type="button" onclick="closeEditor(true)" class="text-sm text-zinc-400 hover:text-white cursor-pointer">← Retour à la liste</button>
             </div>
 
             <form onsubmit="saveProject(event)" class="space-y-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs text-zinc-400 mb-1">Titre du projet *</label>
-                        <input type="text" id="projTitle" required class="w-full bg-[#060609] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500">
+                        <input type="text" id="projTitle" oninput="saveDraft()" required class="w-full bg-[#060609] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500">
                     </div>
                     <div>
                         <label class="block text-xs text-zinc-400 mb-1">Catégorie *</label>
-                        <select id="projCategory" class="w-full bg-[#060609] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500">
+                        <select id="projCategory" onchange="saveDraft()" class="w-full bg-[#060609] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500">
                             <option value="IA & Automatisation">IA & Automatisation</option>
                             <option value="Outils Web">Outils Web</option>
                             <option value="Infrastructure & Système">Infrastructure & Système</option>
@@ -129,8 +134,8 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs text-zinc-400 mb-1">Description *</label>
-                    <textarea id="projDesc" rows="3" required class="w-full bg-[#060609] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500"></textarea>
+                    <label class="block text-xs text-zinc-400 mb-1">Description * (les sauts de ligne et paragraphes sont conservés)</label>
+                    <textarea id="projDesc" rows="5" oninput="saveDraft()" required class="w-full bg-[#060609] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-sm leading-relaxed focus:outline-none focus:border-blue-500"></textarea>
                 </div>
 
                 <!-- Gestion des Tags -->
@@ -152,7 +157,6 @@
                         <span id="uploadStatus" class="text-xs text-zinc-400"></span>
                     </div>
 
-                    <!-- Zone Dropzone -->
                     <div id="dropZone"
                          ondragover="handleDragOver(event)"
                          ondragleave="handleDragLeave(event)"
@@ -164,10 +168,8 @@
                         <p class="text-xs text-zinc-500 mt-1">PNG, JPG, WEBP — Envoi automatique vers Supabase Storage</p>
                     </div>
 
-                    <!-- Miniatures des vues du projet -->
                     <div id="viewsThumbnails" class="flex gap-3 overflow-x-auto pb-2"></div>
 
-                    <!-- Éditeur visuel d'annotations au clic -->
                     <div id="annotationEditorBlock" class="hidden space-y-3 pt-2 border-t border-white/10">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-medium text-zinc-300">Cliquez directement sur l'image ci-dessous pour placer une pastille numérotée :</span>
@@ -179,20 +181,24 @@
                             <div id="pinsOverlay" class="absolute inset-0 pointer-events-none"></div>
                         </div>
 
-                        <!-- Liste des annotations de la vue active -->
                         <div id="annotationsList" class="space-y-2"></div>
                     </div>
                 </div>
 
                 <div id="saveError" class="hidden text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-3"></div>
 
-                <div class="flex justify-end gap-3 pt-4 border-t border-white/10">
-                    <button type="button" onclick="closeEditor()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 text-sm cursor-pointer">
-                        Annuler
+                <div class="flex flex-wrap justify-between items-center gap-3 pt-4 border-t border-white/10">
+                    <button type="button" onclick="discardDraftAndClose()" class="text-xs text-red-400 hover:underline cursor-pointer">
+                        Effacer le brouillon et annuler
                     </button>
-                    <button type="submit" id="saveSubmitBtn" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium shadow-lg shadow-emerald-600/20 cursor-pointer">
-                        Enregistrer dans Supabase
-                    </button>
+                    <div class="flex gap-3">
+                        <button type="button" onclick="closeEditor(true)" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 text-sm cursor-pointer">
+                            Fermer (garder le brouillon)
+                        </button>
+                        <button type="submit" id="saveSubmitBtn" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium shadow-lg shadow-emerald-600/20 cursor-pointer">
+                            Enregistrer dans Supabase
+                        </button>
+                    </div>
                 </div>
             </form>
         </section>
@@ -201,27 +207,30 @@
 
     <script>
         // =========================================================================
-        // CONFIGURATION SUPABASE (Remplace par tes deux valeurs comme sur index.html)
+        // CONFIGURATION SUPABASE (Remplace par ta clé publique comme sur index.html)
         // =========================================================================
         const SUPABASE_URL = "https://ofwguaihjfyxhrowrxsb.supabase.co";
         const SUPABASE_ANON_KEY = "sb_publishable_TL0onxxCEsqbuYJL_Oh3Nw_P7yZ4_XZ";
         const STORAGE_BUCKET = "portfolio-images";
+        const DRAFT_STORAGE_KEY = "studio_it_admin_draft_v1";
 
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
         let allProjects = [];
         let editingProjectId = null;
         let currentTags = [];
-        // Structure : [{ url: "https://...", annotations: [{ x: 30, y: 40, text: "..." }] }]
         let currentViews = [];
         let activeViewIndex = 0;
+        let isEditorOpen = false;
+        let currentSessionUserId = null;
 
-        // Vérifier si une session admin est déjà active au chargement
         async function initAuth() {
             const { data: { session } } = await supabaseClient.auth.getSession();
             updateAuthUI(session);
 
-            supabaseClient.auth.onAuthStateChange((_event, session) => {
+            supabaseClient.auth.onAuthStateChange((event, session) => {
+                // Évite de fermer l'éditeur en cours lors d'un simple rafraîchissement de jeton au retour sur l'onglet
+                if (event === 'TOKEN_REFRESHED') return;
                 updateAuthUI(session);
             });
         }
@@ -233,17 +242,86 @@
             const logoutBtn = document.getElementById('logoutBtn');
 
             if (session) {
+                const isSameUser = currentSessionUserId === session.user.id;
+                currentSessionUserId = session.user.id;
+
                 loginSec.classList.add('hidden');
-                editorSec.classList.add('hidden');
-                dashSec.classList.remove('hidden');
                 logoutBtn.classList.remove('hidden');
-                loadAdminProjects();
+
+                if (isSameUser && isEditorOpen) {
+                    return;
+                }
+
+                // Vérifier s'il existe un brouillon non publié en mémoire locale
+                const savedDraft = loadDraftFromStorage();
+                if (savedDraft) {
+                    restoreDraft(savedDraft);
+                    loadAdminProjects(true);
+                } else {
+                    editorSec.classList.add('hidden');
+                    dashSec.classList.remove('hidden');
+                    loadAdminProjects(false);
+                }
             } else {
+                currentSessionUserId = null;
+                isEditorOpen = false;
                 loginSec.classList.remove('hidden');
                 dashSec.classList.add('hidden');
                 editorSec.classList.add('hidden');
                 logoutBtn.classList.add('hidden');
             }
+        }
+
+        // Sauvegarde automatique du brouillon dans localStorage
+        function saveDraft() {
+            if (!isEditorOpen) return;
+            const draft = {
+                editingProjectId,
+                title: document.getElementById('projTitle').value,
+                category: document.getElementById('projCategory').value,
+                description: document.getElementById('projDesc').value,
+                tags: currentTags,
+                views: currentViews,
+                activeViewIndex
+            };
+            localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+            document.getElementById('draftBadge').classList.remove('hidden');
+        }
+
+        function loadDraftFromStorage() {
+            try {
+                const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch {
+                return null;
+            }
+        }
+
+        function clearDraftStorage() {
+            localStorage.removeItem(DRAFT_STORAGE_KEY);
+            document.getElementById('draftBadge').classList.add('hidden');
+        }
+
+        function restoreDraft(draft) {
+            isEditorOpen = true;
+            editingProjectId = draft.editingProjectId ?? null;
+            document.getElementById('dashboardSection').classList.add('hidden');
+            document.getElementById('editorSection').classList.remove('hidden');
+            document.getElementById('saveError').classList.add('hidden');
+            document.getElementById('draftBadge').classList.remove('hidden');
+
+            document.getElementById('editorTitle').textContent = editingProjectId
+                ? "Modifier : " + (draft.title || "Projet")
+                : "Nouveau Projet (Brouillon restauré)";
+            document.getElementById('projTitle').value = draft.title || "";
+            document.getElementById('projCategory').value = draft.category || "IA & Automatisation";
+            document.getElementById('projDesc').value = draft.description || "";
+            currentTags = Array.isArray(draft.tags) ? draft.tags : [];
+            currentViews = Array.isArray(draft.views) ? draft.views : [];
+            activeViewIndex = draft.activeViewIndex || 0;
+
+            renderTags();
+            renderViewsEditor();
         }
 
         async function handleLogin(e) {
@@ -272,7 +350,7 @@
             await supabaseClient.auth.signOut();
         }
 
-        async function loadAdminProjects() {
+        async function loadAdminProjects(keepEditorOpen = false) {
             const listEl = document.getElementById('adminProjectsList');
             const { data, error } = await supabaseClient
                 .from('projects')
@@ -285,6 +363,8 @@
             }
 
             allProjects = data || [];
+            if (keepEditorOpen) return;
+
             if (allProjects.length === 0) {
                 listEl.innerHTML = `<div class="col-span-full text-zinc-500 text-sm py-8 text-center">Aucun projet enregistré. Cliquez sur "+ Nouveau Projet" pour commencer.</div>`;
                 return;
@@ -326,9 +406,11 @@
         }
 
         function openEditor(id) {
+            isEditorOpen = true;
             document.getElementById('dashboardSection').classList.add('hidden');
             document.getElementById('editorSection').classList.remove('hidden');
             document.getElementById('saveError').classList.add('hidden');
+            document.getElementById('draftBadge').classList.add('hidden');
 
             if (id === null) {
                 editingProjectId = null;
@@ -362,14 +444,23 @@
 
             renderTags();
             renderViewsEditor();
+            saveDraft();
         }
 
-        function closeEditor() {
+        function closeEditor(keepDraft = false) {
+            if (!keepDraft) clearDraftStorage();
+            isEditorOpen = false;
             document.getElementById('editorSection').classList.add('hidden');
             document.getElementById('dashboardSection').classList.remove('hidden');
+            loadAdminProjects(false);
         }
 
-        // Gestion des Tags
+        function discardDraftAndClose() {
+            if (confirm("Effacer le brouillon non enregistré ?")) {
+                closeEditor(false);
+            }
+        }
+
         function renderTags() {
             const container = document.getElementById('tagsContainer');
             container.innerHTML = currentTags.map((tag, i) => `
@@ -386,6 +477,7 @@
             if (val && !currentTags.includes(val)) {
                 currentTags.push(val);
                 renderTags();
+                saveDraft();
             }
             input.value = "";
         }
@@ -393,9 +485,9 @@
         function removeTag(index) {
             currentTags.splice(index, 1);
             renderTags();
+            saveDraft();
         }
 
-        // Gestion du Drag & Drop vers Supabase Storage
         function handleDragOver(e) {
             e.preventDefault();
             document.getElementById('dropZone').classList.add('drop-zone-active');
@@ -454,9 +546,9 @@
             statusEl.textContent = "Image(s) ajoutée(s) avec succès.";
             statusEl.className = "text-xs text-emerald-400";
             renderViewsEditor();
+            saveDraft();
         }
 
-        // Gestion de l'éditeur visuel d'annotations
         function renderViewsEditor() {
             const thumbsEl = document.getElementById('viewsThumbnails');
             const editorBlock = document.getElementById('annotationEditorBlock');
@@ -499,7 +591,7 @@
                 annList.innerHTML = activeView.annotations.map((ann, i) => `
                     <div class="flex items-center gap-2 bg-[#060609] p-2 rounded-xl border border-white/10">
                         <span class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">${i + 1}</span>
-                        <input type="text" value="${escapeHtml(ann.text)}" onchange="updateAnnotationText(${i}, this.value)" class="flex-1 bg-transparent text-xs text-white focus:outline-none">
+                        <input type="text" value="${escapeHtml(ann.text)}" oninput="updateAnnotationText(${i}, this.value)" class="flex-1 bg-transparent text-xs text-white focus:outline-none">
                         <button type="button" onclick="removeAnnotation(${i})" class="text-red-400 hover:text-red-300 text-xs px-2 cursor-pointer">✕</button>
                     </div>
                 `).join('');
@@ -509,12 +601,14 @@
         function selectView(idx) {
             activeViewIndex = idx;
             renderViewsEditor();
+            saveDraft();
         }
 
         function removeView(e, idx) {
             e.stopPropagation();
             currentViews.splice(idx, 1);
             renderViewsEditor();
+            saveDraft();
         }
 
         function handleImageClick(e) {
@@ -532,19 +626,21 @@
                     text: text.trim()
                 });
                 renderViewsEditor();
+                saveDraft();
             }
         }
 
         function updateAnnotationText(idx, val) {
             currentViews[activeViewIndex].annotations[idx].text = val;
+            saveDraft();
         }
 
         function removeAnnotation(idx) {
             currentViews[activeViewIndex].annotations.splice(idx, 1);
             renderViewsEditor();
+            saveDraft();
         }
 
-        // Sauvegarde finale dans la table 'projects'
         async function saveProject(e) {
             e.preventDefault();
             const errBox = document.getElementById('saveError');
@@ -578,8 +674,8 @@
                 errBox.textContent = "Erreur Supabase : " + error.message;
                 errBox.classList.remove('hidden');
             } else {
-                closeEditor();
-                loadAdminProjects();
+                clearDraftStorage();
+                closeEditor(false);
             }
         }
 
