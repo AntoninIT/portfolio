@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Studio.IT — Administration Sécurisée</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --bg-color: #060609;
+            --accent-blue: #3b82f6;
+        }
+        body {
+            background-color: var(--bg-color);
+            color: #f3f4f6;
+            overflow-x: hidden;
+        }
+        .bg-grid-pattern {
+            background-size: 48px 48px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+            mask-image: radial-gradient(ellipse 80% 70% at 50% 20%, #000 55%, transparent 100%);
+        }
+        .glass-panel {
+            background: linear-gradient(145deg, rgba(20, 20, 30, 0.78) 0%, rgba(11, 11, 17, 0.92) 100%);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .drop-zone-active {
+            border-color: #3b82f6 !important;
+            background-color: rgba(59, 130, 246, 0.12) !important;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-blue-500/30 selection:text-blue-200 relative min-h-screen">
+
+    <div class="fixed inset-0 bg-grid-pattern pointer-events-none z-0"></div>
+
+    <!-- Barre supérieure -->
+    <header class="sticky top-0 z-40 border-b border-white/[0.06] bg-[#060609]/85 backdrop-blur-xl">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 p-[1px]">
+                    <div class="w-full h-full bg-[#09090f] rounded-[11px] flex items-center justify-center text-blue-400 font-bold">
+                        IT
+                    </div>
+                </div>
+                <div>
+                    <span class="font-semibold text-base text-white">Studio<span class="text-blue-400">.IT</span></span>
+                    <span class="ml-2 text-xs font-mono px-2 py-0.5 rounded bg-blue-500/10 text-blue-300 border border-blue-500/20">CMS Sécurisé</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <a href="index.html" target="_blank" class="text-xs text-zinc-400 hover:text-white transition-colors">
+                    Voir le site public ↗
+                </a>
+                <button id="logoutBtn" onclick="handleLogout()" class="hidden px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/20 text-xs font-medium cursor-pointer">
+                    Déconnexion
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-10">
+
+        <!-- ÉCRAN 1 : CONNEXION SUPABASE AUTH -->
+        <section id="loginSection" class="max-w-md mx-auto mt-12 glass-panel rounded-2xl p-8 shadow-2xl">
+            <h1 class="text-2xl font-bold text-white mb-2">Connexion Administrateur</h1>
+            <p class="text-sm text-zinc-400 mb-6">Authentification vérifiée côté serveur par Supabase Auth.</p>
+
+            <form onsubmit="handleLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs text-zinc-400 mb-1">Adresse e-mail</label>
+                    <input type="email" id="loginEmail" required class="w-full bg-[#060609] border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500" placeholder="admin@exemple.fr">
+                </div>
+                <div>
+                    <label class="block text-xs text-zinc-400 mb-1">Mot de passe</label>
+                    <input type="password" id="loginPassword" required class="w-full bg-[#060609] border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500" placeholder="••••••••">
+                </div>
+                <div id="loginError" class="hidden text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-3"></div>
+                <button type="submit" id="loginSubmitBtn" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-medium text-sm transition-all cursor-pointer shadow-lg shadow-blue-600/25">
+                    Se connecter
+                </button>
+            </form>
+        </section>
+
+        <!-- ÉCRAN 2 : TABLEAU DE BORD & ÉDITEUR VISUEL -->
+        <section id="dashboardSection" class="hidden space-y-8">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl font-bold text-white">Gestion des Projets</h1>
+                    <p class="text-sm text-zinc-400">Toutes les modifications sont enregistrées en direct dans votre base Supabase.</p>
+                </div>
+                <button onclick="openEditor(null)" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium shadow-lg shadow-blue-600/25 cursor-pointer">
+                    + Nouveau Projet
+                </button>
+            </div>
+
+            <!-- Liste des projets existants -->
+            <div id="adminProjectsList" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="text-sm text-zinc-500 col-span-full py-8 text-center">Chargement des projets...</div>
+            </div>
+        </section>
+
+        <!-- ÉCRAN 3 : FORMULAIRE D'ÉDITION AVEC DRAG & DROP + ANNOTATIONS AU CLIC -->
+        <section id="editorSection" class="hidden glass-panel rounded-2xl p-6 sm:p-8 shadow-2xl">
+            <div class="flex items-center justify-between pb-4 mb-6 border-b border-white/10">
+                <h2 id="editorTitle" class="text-xl font-bold text-white">Nouveau Projet</h2>
+                <button onclick="closeEditor()" class="text-sm text-zinc-400 hover:text-white cursor-pointer">← Retour à la liste</button>
+            </div>
+
+            <form onsubmit="saveProject(event)" class="space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs text-zinc-400 mb-1">Titre du projet *</label>
+                        <input type="text" id="projTitle" required class="w-full bg-[#060609] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-zinc-400 mb-1">Catégorie *</label>
+                        <select id="projCategory" class="w-full bg-[#060609] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500">
+                            <option value="IA & Automatisation">IA & Automatisation</option>
+                            <option value="Outils Web">Outils Web</option>
+                            <option value="Infrastructure & Système">Infrastructure & Système</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-zinc-400 mb-1">Description *</label>
+                    <textarea id="projDesc" rows="3" required class="w-full bg-[#060609] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500"></textarea>
+                </div>
+
+                <!-- Gestion des Tags -->
+                <div>
+                    <label class="block text-xs text-zinc-400 mb-1.5">Tags / Technologies</label>
+                    <div class="flex flex-wrap items-center gap-2 mb-2" id="tagsContainer"></div>
+                    <div class="flex gap-2 max-w-sm">
+                        <input type="text" id="newTagInput" placeholder="Ex: Proxmox, Python..." class="flex-1 bg-[#060609] border border-white/10 rounded-lg px-3 py-1.5 text-white text-xs focus:outline-none focus:border-blue-500" onkeydown="if(event.key==='Enter'){event.preventDefault();addTag();}">
+                        <button type="button" onclick="addTag()" class="px-3 py-1.5 rounded-lg bg-blue-600/20 text-blue-300 border border-blue-500/30 text-xs hover:bg-blue-600/30 cursor-pointer">
+                            + Ajouter
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Zone Glisser-Déposer d'images vers Supabase Storage -->
+                <div class="border border-white/10 rounded-2xl p-4 sm:p-5 bg-black/40 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-sm font-semibold text-blue-400">Captures d'écran & Annotations</span>
+                        <span id="uploadStatus" class="text-xs text-zinc-400"></span>
+                    </div>
+
+                    <!-- Zone Dropzone -->
+                    <div id="dropZone"
+                         ondragover="handleDragOver(event)"
+                         ondragleave="handleDragLeave(event)"
+                         ondrop="handleDrop(event)"
+                         onclick="document.getElementById('fileInput').click()"
+                         class="border-2 border-dashed border-white/15 hover:border-blue-500/60 rounded-xl p-6 text-center cursor-pointer transition-all bg-[#060609]/60">
+                        <input type="file" id="fileInput" accept="image/*" multiple class="hidden" onchange="handleFileSelect(event)">
+                        <p class="text-sm text-zinc-300 font-medium">Glissez-déposez vos images ici ou cliquez pour parcourir</p>
+                        <p class="text-xs text-zinc-500 mt-1">PNG, JPG, WEBP — Envoi automatique vers Supabase Storage</p>
+                    </div>
+
+                    <!-- Miniatures des vues du projet -->
+                    <div id="viewsThumbnails" class="flex gap-3 overflow-x-auto pb-2"></div>
+
+                    <!-- Éditeur visuel d'annotations au clic -->
+                    <div id="annotationEditorBlock" class="hidden space-y-3 pt-2 border-t border-white/10">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-zinc-300">Cliquez directement sur l'image ci-dessous pour placer une pastille numérotée :</span>
+                            <span id="activeViewLabel" class="text-xs font-mono text-blue-400">Vue 1</span>
+                        </div>
+
+                        <div id="annotatableImageWrapper" onclick="handleImageClick(event)" class="relative rounded-xl overflow-hidden border border-white/15 bg-black flex items-center justify-center cursor-crosshair select-none">
+                            <img id="activePreviewImg" src="" class="max-h-[420px] w-full object-contain">
+                            <div id="pinsOverlay" class="absolute inset-0 pointer-events-none"></div>
+                        </div>
+
+                        <!-- Liste des annotations de la vue active -->
+                        <div id="annotationsList" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <div id="saveError" class="hidden text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-3"></div>
+
+                <div class="flex justify-end gap-3 pt-4 border-t border-white/10">
+                    <button type="button" onclick="closeEditor()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 text-sm cursor-pointer">
+                        Annuler
+                    </button>
+                    <button type="submit" id="saveSubmitBtn" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium shadow-lg shadow-emerald-600/20 cursor-pointer">
+                        Enregistrer dans Supabase
+                    </button>
+                </div>
+            </form>
+        </section>
+
+    </main>
+
+    <script>
+        // =========================================================================
+        // CONFIGURATION SUPABASE (Remplace par tes deux valeurs comme sur index.html)
+        // =========================================================================
+        const SUPABASE_URL = "https://ofwguaihjfyxhrowrxsb.supabase.co";
+        const SUPABASE_ANON_KEY = "sb_publishable_TL0onxxCEsqbuYJL_Oh3Nw_P7yZ4_XZ";
+        const STORAGE_BUCKET = "portfolio-images";
+
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let allProjects = [];
+        let editingProjectId = null;
+        let currentTags = [];
+        // Structure : [{ url: "https://...", annotations: [{ x: 30, y: 40, text: "..." }] }]
+        let currentViews = [];
+        let activeViewIndex = 0;
+
+        // Vérifier si une session admin est déjà active au chargement
+        async function initAuth() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            updateAuthUI(session);
+
+            supabaseClient.auth.onAuthStateChange((_event, session) => {
+                updateAuthUI(session);
+            });
+        }
+
+        function updateAuthUI(session) {
+            const loginSec = document.getElementById('loginSection');
+            const dashSec = document.getElementById('dashboardSection');
+            const editorSec = document.getElementById('editorSection');
+            const logoutBtn = document.getElementById('logoutBtn');
+
+            if (session) {
+                loginSec.classList.add('hidden');
+                editorSec.classList.add('hidden');
+                dashSec.classList.remove('hidden');
+                logoutBtn.classList.remove('hidden');
+                loadAdminProjects();
+            } else {
+                loginSec.classList.remove('hidden');
+                dashSec.classList.add('hidden');
+                editorSec.classList.add('hidden');
+                logoutBtn.classList.add('hidden');
+            }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value;
+            const errBox = document.getElementById('loginError');
+            const btn = document.getElementById('loginSubmitBtn');
+
+            errBox.classList.add('hidden');
+            btn.disabled = true;
+            btn.textContent = "Connexion en cours...";
+
+            const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+            btn.disabled = false;
+            btn.textContent = "Se connecter";
+
+            if (error) {
+                errBox.textContent = "Identifiants invalides ou compte non autorisé.";
+                errBox.classList.remove('hidden');
+            }
+        }
+
+        async function handleLogout() {
+            await supabaseClient.auth.signOut();
+        }
+
+        async function loadAdminProjects() {
+            const listEl = document.getElementById('adminProjectsList');
+            const { data, error } = await supabaseClient
+                .from('projects')
+                .select('*')
+                .order('id', { ascending: true });
+
+            if (error) {
+                listEl.innerHTML = `<div class="col-span-full text-red-400 text-sm">Erreur de chargement : ${escapeHtml(error.message)}</div>`;
+                return;
+            }
+
+            allProjects = data || [];
+            if (allProjects.length === 0) {
+                listEl.innerHTML = `<div class="col-span-full text-zinc-500 text-sm py-8 text-center">Aucun projet enregistré. Cliquez sur "+ Nouveau Projet" pour commencer.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = allProjects.map(p => {
+                const imgs = Array.isArray(p.images) ? p.images : [];
+                const cover = imgs[0] || '';
+                return `
+                    <div class="glass-panel rounded-xl p-4 flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <img src="${cover}" class="w-16 h-12 rounded-lg object-cover bg-black border border-white/10 shrink-0" onerror="this.style.opacity='0.2'">
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-white text-sm truncate">${escapeHtml(p.title)}</h3>
+                                <p class="text-xs text-blue-400">${escapeHtml(p.category)} • ${imgs.length} vue(s)</p>
+                            </div>
+                        </div>
+                        <div class="flex gap-2 shrink-0">
+                            <button onclick="openEditor(${p.id})" class="px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 text-xs cursor-pointer">
+                                Modifier
+                            </button>
+                            <button onclick="deleteProject(${p.id})" class="px-3 py-1.5 rounded-lg bg-red-600/20 hover:bg-red-600/30 text-red-300 text-xs cursor-pointer">
+                                Supprimer
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function deleteProject(id) {
+            if (!confirm("Supprimer définitivement ce projet ?")) return;
+            const { error } = await supabaseClient.from('projects').delete().eq('id', id);
+            if (error) {
+                alert("Erreur lors de la suppression : " + error.message);
+            } else {
+                loadAdminProjects();
+            }
+        }
+
+        function openEditor(id) {
+            document.getElementById('dashboardSection').classList.add('hidden');
+            document.getElementById('editorSection').classList.remove('hidden');
+            document.getElementById('saveError').classList.add('hidden');
+
+            if (id === null) {
+                editingProjectId = null;
+                document.getElementById('editorTitle').textContent = "Nouveau Projet";
+                document.getElementById('projTitle').value = "";
+                document.getElementById('projCategory').value = "IA & Automatisation";
+                document.getElementById('projDesc').value = "";
+                currentTags = [];
+                currentViews = [];
+                activeViewIndex = 0;
+            } else {
+                const p = allProjects.find(item => item.id === id);
+                if (!p) return;
+                editingProjectId = p.id;
+                document.getElementById('editorTitle').textContent = "Modifier : " + p.title;
+                document.getElementById('projTitle').value = p.title || "";
+                document.getElementById('projCategory').value = p.category || "IA & Automatisation";
+                document.getElementById('projDesc').value = p.description || "";
+                currentTags = typeof p.tags === 'string' && p.tags.trim() !== ''
+                    ? p.tags.split(',').map(t => t.trim())
+                    : (Array.isArray(p.tags) ? [...p.tags] : []);
+
+                const imgs = Array.isArray(p.images) ? p.images : [];
+                const anns = Array.isArray(p.annotations) ? p.annotations : [];
+                currentViews = imgs.map((url, idx) => ({
+                    url,
+                    annotations: Array.isArray(anns[idx]) ? JSON.parse(JSON.stringify(anns[idx])) : []
+                }));
+                activeViewIndex = 0;
+            }
+
+            renderTags();
+            renderViewsEditor();
+        }
+
+        function closeEditor() {
+            document.getElementById('editorSection').classList.add('hidden');
+            document.getElementById('dashboardSection').classList.remove('hidden');
+        }
+
+        // Gestion des Tags
+        function renderTags() {
+            const container = document.getElementById('tagsContainer');
+            container.innerHTML = currentTags.map((tag, i) => `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-xs text-zinc-200">
+                    ${escapeHtml(tag)}
+                    <button type="button" onclick="removeTag(${i})" class="text-red-400 hover:text-red-300 cursor-pointer">✕</button>
+                </span>
+            `).join('');
+        }
+
+        function addTag() {
+            const input = document.getElementById('newTagInput');
+            const val = input.value.trim();
+            if (val && !currentTags.includes(val)) {
+                currentTags.push(val);
+                renderTags();
+            }
+            input.value = "";
+        }
+
+        function removeTag(index) {
+            currentTags.splice(index, 1);
+            renderTags();
+        }
+
+        // Gestion du Drag & Drop vers Supabase Storage
+        function handleDragOver(e) {
+            e.preventDefault();
+            document.getElementById('dropZone').classList.add('drop-zone-active');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            document.getElementById('dropZone').classList.remove('drop-zone-active');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            document.getElementById('dropZone').classList.remove('drop-zone-active');
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                uploadFilesToSupabase(e.dataTransfer.files);
+            }
+        }
+
+        function handleFileSelect(e) {
+            if (e.target.files && e.target.files.length > 0) {
+                uploadFilesToSupabase(e.target.files);
+                e.target.value = "";
+            }
+        }
+
+        async function uploadFilesToSupabase(fileList) {
+            const statusEl = document.getElementById('uploadStatus');
+            statusEl.textContent = "Envoi en cours vers Supabase Storage...";
+            statusEl.className = "text-xs text-blue-400 animate-pulse";
+
+            for (const file of fileList) {
+                const ext = file.name.split('.').pop();
+                const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`;
+
+                const { error } = await supabaseClient.storage
+                    .from(STORAGE_BUCKET)
+                    .upload(fileName, file, { cacheControl: '3600', upsert: false });
+
+                if (error) {
+                    statusEl.textContent = "Erreur d'envoi : " + error.message;
+                    statusEl.className = "text-xs text-red-400";
+                    return;
+                }
+
+                const { data: publicUrlData } = supabaseClient.storage
+                    .from(STORAGE_BUCKET)
+                    .getPublicUrl(fileName);
+
+                currentViews.push({
+                    url: publicUrlData.publicUrl,
+                    annotations: []
+                });
+                activeViewIndex = currentViews.length - 1;
+            }
+
+            statusEl.textContent = "Image(s) ajoutée(s) avec succès.";
+            statusEl.className = "text-xs text-emerald-400";
+            renderViewsEditor();
+        }
+
+        // Gestion de l'éditeur visuel d'annotations
+        function renderViewsEditor() {
+            const thumbsEl = document.getElementById('viewsThumbnails');
+            const editorBlock = document.getElementById('annotationEditorBlock');
+
+            if (currentViews.length === 0) {
+                thumbsEl.innerHTML = "";
+                editorBlock.classList.add('hidden');
+                return;
+            }
+
+            if (activeViewIndex >= currentViews.length) {
+                activeViewIndex = currentViews.length - 1;
+            }
+
+            thumbsEl.innerHTML = currentViews.map((v, idx) => `
+                <div onclick="selectView(${idx})" class="relative w-24 h-16 rounded-lg overflow-hidden border-2 cursor-pointer shrink-0 bg-black ${idx === activeViewIndex ? 'border-blue-500' : 'border-white/10 opacity-60 hover:opacity-90'}">
+                    <img src="${v.url}" class="w-full h-full object-cover">
+                    <span class="absolute bottom-0 left-0 bg-black/80 text-[10px] px-1.5 py-0.5 text-white">Vue ${idx + 1}</span>
+                    <button type="button" onclick="removeView(event, ${idx})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded bg-red-600 text-white text-[10px] flex items-center justify-center hover:bg-red-500 cursor-pointer">✕</button>
+                </div>
+            `).join('');
+
+            const activeView = currentViews[activeViewIndex];
+            editorBlock.classList.remove('hidden');
+            document.getElementById('activeViewLabel').textContent = `Vue ${activeViewIndex + 1} sur ${currentViews.length}`;
+            document.getElementById('activePreviewImg').src = activeView.url;
+
+            const pinsOverlay = document.getElementById('pinsOverlay');
+            pinsOverlay.innerHTML = activeView.annotations.map((ann, i) => `
+                <div class="absolute w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-lg border-2 border-white transform -translate-x-1/2 -translate-y-1/2"
+                     style="top: ${ann.y}%; left: ${ann.x}%;">
+                    ${i + 1}
+                </div>
+            `).join('');
+
+            const annList = document.getElementById('annotationsList');
+            if (activeView.annotations.length === 0) {
+                annList.innerHTML = `<p class="text-xs text-zinc-500 italic">Aucune pastille sur cette vue. Cliquez sur l'image pour en ajouter une.</p>`;
+            } else {
+                annList.innerHTML = activeView.annotations.map((ann, i) => `
+                    <div class="flex items-center gap-2 bg-[#060609] p-2 rounded-xl border border-white/10">
+                        <span class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">${i + 1}</span>
+                        <input type="text" value="${escapeHtml(ann.text)}" onchange="updateAnnotationText(${i}, this.value)" class="flex-1 bg-transparent text-xs text-white focus:outline-none">
+                        <button type="button" onclick="removeAnnotation(${i})" class="text-red-400 hover:text-red-300 text-xs px-2 cursor-pointer">✕</button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function selectView(idx) {
+            activeViewIndex = idx;
+            renderViewsEditor();
+        }
+
+        function removeView(e, idx) {
+            e.stopPropagation();
+            currentViews.splice(idx, 1);
+            renderViewsEditor();
+        }
+
+        function handleImageClick(e) {
+            if (currentViews.length === 0) return;
+            const img = document.getElementById('activePreviewImg');
+            const rect = img.getBoundingClientRect();
+            const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
+            const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
+
+            const text = prompt("Texte explicatif pour cette pastille :");
+            if (text && text.trim() !== "") {
+                currentViews[activeViewIndex].annotations.push({
+                    x: Math.max(0, Math.min(100, x)),
+                    y: Math.max(0, Math.min(100, y)),
+                    text: text.trim()
+                });
+                renderViewsEditor();
+            }
+        }
+
+        function updateAnnotationText(idx, val) {
+            currentViews[activeViewIndex].annotations[idx].text = val;
+        }
+
+        function removeAnnotation(idx) {
+            currentViews[activeViewIndex].annotations.splice(idx, 1);
+            renderViewsEditor();
+        }
+
+        // Sauvegarde finale dans la table 'projects'
+        async function saveProject(e) {
+            e.preventDefault();
+            const errBox = document.getElementById('saveError');
+            const btn = document.getElementById('saveSubmitBtn');
+            errBox.classList.add('hidden');
+            btn.disabled = true;
+            btn.textContent = "Enregistrement...";
+
+            const payload = {
+                title: document.getElementById('projTitle').value.trim(),
+                category: document.getElementById('projCategory').value,
+                description: document.getElementById('projDesc').value.trim(),
+                tags: currentTags.join(', '),
+                images: currentViews.map(v => v.url),
+                annotations: currentViews.map(v => v.annotations)
+            };
+
+            let error;
+            if (editingProjectId === null) {
+                const res = await supabaseClient.from('projects').insert([payload]);
+                error = res.error;
+            } else {
+                const res = await supabaseClient.from('projects').update(payload).eq('id', editingProjectId);
+                error = res.error;
+            }
+
+            btn.disabled = false;
+            btn.textContent = "Enregistrer dans Supabase";
+
+            if (error) {
+                errBox.textContent = "Erreur Supabase : " + error.message;
+                errBox.classList.remove('hidden');
+            } else {
+                closeEditor();
+                loadAdminProjects();
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        initAuth();
+    </script>
+</body>
+</html>
